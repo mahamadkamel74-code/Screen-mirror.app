@@ -1,0 +1,30 @@
+workflows:
+  ios:
+    name: Mirror iOS
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic_key   # name of your API key in Codemagic
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yourname.mirror
+    scripts:
+      - name: Unzip
+        script: unzip -o MirrorApp.zip && cp -R MirrorApp/. .
+      - name: Generate Xcode project
+        script: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Signing
+        script: xcode-project use-profiles
+      - name: Build
+        script: |
+          xcode-project build-ipa --project Mirror.xcodeproj --scheme Mirror \
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
