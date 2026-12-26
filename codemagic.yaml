@@ -1,30 +1,26 @@
 workflows:
   ios:
-    name: Mirror iOS
+    name: Mirror unsigned IPA
     instance_type: mac_mini_m2
-    integrations:
-      app_store_connect: codemagic_key   # name of your API key in Codemagic
     environment:
       xcode: latest
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.yourname.mirror
     scripts:
-      - name: Unzip
-        script: unzip -o MirrorApp.zip && cp -R MirrorApp/. .
+      - name: Unzip and set bundle ID
+        script: |
+          unzip -o MirrorApp.zip && cp -R MirrorApp/. .
+          sed -i '' 's/com\.yourname/com.mahamadkamel/g' project.yml App/Config.swift
       - name: Generate Xcode project
         script: |
           brew install xcodegen
           xcodegen generate
-      - name: Signing
-        script: xcode-project use-profiles
-      - name: Build
+      - name: Build unsigned IPA
         script: |
-          xcode-project build-ipa --project Mirror.xcodeproj --scheme Mirror \
-            --archive-xcargs "CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+          set -e
+          xcodebuild -project Mirror.xcodeproj -scheme Mirror -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Mirror.app Payload/
+          zip -qry Mirror-unsigned.ipa Payload
     artifacts:
-      - build/ios/ipa/*.ipa
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: true
+      - Mirror-unsigned.ipa
